@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Inversiones — Vista Rápida</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:#0d2240;--navy2:#163559;--accent:#2563eb;
+    --green:#16a34a;--green-lt:#f0fdf4;
+    --red:#dc2626;--amber:#d97706;--amber-lt:#fffbeb;
+    --purple:#7c3aed;--blue-lt:#eff6ff;
+    --gold:#f59e0b;--gold-lt:#fef3c7;--gold-dk:#92400e;
+    --muted:#64748b;--border:#e2e8f0;
+    --bg:#f0f4f8;--card:#ffffff;--card2:#f8fafc;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--navy);min-height:100vh;}
+
+  /* HEADER */
+  .header{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);padding:1.2rem 2rem;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--accent);}
+  .header-left h1{font-size:20px;font-weight:600;color:#fff;letter-spacing:-0.3px;}
+  .header-left p{font-size:12px;color:#94a3b8;margin-top:2px;}
+  .header-right{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
+  .date-badge{background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:4px 12px;}
+  .date-badge span{font-size:11px;color:#cbd5e1;font-family:'DM Mono',monospace;}
+
+  /* LOADER */
+  .loader-section{max-width:540px;margin:3rem auto;background:var(--card);border-radius:16px;border:2px dashed var(--border);padding:2.5rem;text-align:center;}
+  .loader-section h2{font-size:17px;margin-bottom:8px;}
+  .loader-section p{font-size:13px;color:var(--muted);margin-bottom:1.5rem;line-height:1.6;}
+  .file-btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:11px 26px;font-size:14px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;}
+  .file-btn:hover{background:#1d4ed8;}
+  #file-input{display:none;}
+  .path-hint{margin-top:1rem;font-size:11px;color:var(--muted);background:#f8fafc;border-radius:8px;padding:7px 12px;font-family:'DM Mono',monospace;word-break:break-all;}
+
+  /* DASHBOARD */
+  #dashboard{display:none;}
+  .content{padding:1.2rem 2rem;max-width:1400px;margin:0 auto;}
+
+  /* CAPITAL CARD */
+  .capital-card{background:var(--gold-lt);border:1.5px solid var(--gold);border-radius:10px;padding:0.85rem 1.4rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;}
+  .capital-main{display:flex;align-items:center;gap:10px;}
+  .capital-bar{width:3px;height:38px;background:var(--gold);border-radius:2px;flex-shrink:0;}
+  .capital-lbl{font-size:10px;font-weight:600;color:var(--gold-dk);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:2px;}
+  .capital-val{font-size:24px;font-weight:700;color:var(--navy);font-family:'DM Mono',monospace;line-height:1.1;}
+  .capital-cols{display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;}
+  .capital-col{border-left:1px solid #fcd34d;padding-left:1.2rem;}
+  .capital-col .cl{font-size:10px;color:var(--gold-dk);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:2px;}
+  .capital-col .cv{font-size:16px;font-weight:700;font-family:'DM Mono',monospace;}
+  .capital-col .cs{font-size:10px;color:var(--muted);margin-top:1px;}
+
+  /* FILTROS */
+  .filters-bar{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem 1.4rem;margin-bottom:1.2rem;display:flex;align-items:center;gap:2rem;flex-wrap:wrap;}
+  .filter-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .filter-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;white-space:nowrap;}
+  .filter-sep{width:1px;height:28px;background:var(--border);}
+  .fbtn{border:1.5px solid var(--border);background:var(--card);color:var(--muted);border-radius:20px;padding:5px 14px;font-size:12px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;}
+  .fbtn:hover{border-color:var(--accent);color:var(--accent);}
+  .fbtn.active-cartera{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .fbtn.active-corredora{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .filter-result{margin-left:auto;font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;white-space:nowrap;}
+
+  /* KPIs */
+  .kpi-grid{display:grid;gap:10px;margin-bottom:1rem;}
+  .kpi-grid-3{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .kpi-grid-4{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .kpi-grid-6{grid-template-columns:repeat(6,minmax(0,1fr));}
+  .kpi{background:var(--card);border-radius:10px;padding:12px 14px;border:1px solid var(--border);position:relative;overflow:hidden;}
+  .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent);}
+  .kpi.green::before{background:var(--green);}
+  .kpi.red::before{background:var(--red);}
+  .kpi.amber::before{background:var(--amber);}
+  .kpi .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;}
+  .kpi .val{font-size:17px;font-weight:600;color:var(--navy);font-family:'DM Mono',monospace;line-height:1.2;}
+  .kpi .val.pos{color:var(--green);}
+  .kpi .val.neg{color:var(--red);}
+  .kpi .val.blue{color:var(--accent);}
+  .kpi .val.amber{color:var(--amber);}
+  .kpi .sub{font-size:10px;color:var(--muted);margin-top:3px;}
+
+  /* CARDS */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1.2rem;}
+  .card{background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1rem 1.2rem;}
+  .full-card{background:var(--card);border-radius:12px;border:1px solid var(--border);padding:1rem 1.2rem;margin-bottom:1.2rem;}
+  .card-title{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:7px;}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+
+  /* SECTION HEADERS */
+  .sec-hdr{display:flex;align-items:center;gap:10px;margin:1.6rem 0 0.9rem;}
+  .sec-tag{font-size:10px;font-weight:600;letter-spacing:0.07em;text-transform:uppercase;padding:4px 12px;border-radius:20px;}
+  .tag-actual{background:var(--blue-lt);color:#1d4ed8;}
+  .tag-ventas{background:var(--green-lt);color:#166534;}
+  .tag-comprar{background:var(--amber-lt);color:#92400e;}
+  .sec-hdr h2{font-size:15px;font-weight:600;}
+
+  /* TABLES */
+  .table-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:11px;}
+  th{text-align:left;color:var(--muted);font-weight:500;padding:6px 7px;border-bottom:1px solid var(--border);font-size:10px;white-space:nowrap;text-transform:uppercase;letter-spacing:0.04em;}
+  td{padding:6px 7px;color:var(--navy);border-bottom:1px solid #f1f5f9;vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  tr:hover td{background:#f8fafc;}
+  .chip{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:600;font-family:'DM Mono',monospace;background:#eff6ff;color:#1d4ed8;}
+  .chip.sold{background:#faf5ff;color:#6d28d9;}
+  .chip.order{background:#fffbeb;color:#92400e;}
+  .badge{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:500;}
+  .badge.pos{background:#f0fdf4;color:#166534;}
+  .badge.neg{background:#fef2f2;color:#991b1b;}
+  .badge.pend{background:#eff6ff;color:#1e40af;}
+  .num{font-family:'DM Mono',monospace;white-space:nowrap;font-size:11px;}
+  .num.pos{color:var(--green);}
+  .num.neg{color:var(--red);}
+
+  /* CORREDORA BARS */
+  .corr-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f1f5f9;}
+  .corr-row:last-child{border-bottom:none;}
+  .corr-name{font-size:12px;font-weight:500;min-width:90px;}
+  .corr-bar-wrap{flex:1;height:6px;background:#f1f5f9;border-radius:3px;overflow:hidden;}
+  .corr-bar{height:100%;border-radius:3px;}
+  .corr-val{font-size:11px;font-weight:600;font-family:'DM Mono',monospace;white-space:nowrap;}
+
+  /* HIGHLIGHTS */
+  .three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1.2rem;}
+  .hl-card{background:var(--card);border-radius:10px;border:1px solid var(--border);padding:0.9rem 1.1rem;}
+  .hl-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px;}
+  .hl-name{font-size:15px;font-weight:600;font-family:'DM Mono',monospace;}
+  .hl-val{font-size:11px;color:var(--muted);margin-top:2px;}
+  .hl-badge{margin-top:5px;}
+
+  /* CHART */
+  .chart-container{position:relative;width:100%;height:240px;}
+  .hr-div{border:none;border-top:2px dashed var(--border);margin:0.5rem 0 0;}
+
+  /* REFRESH + EMPTY */
+  .refresh-btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:5px 14px;font-size:11px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;}
+  .refresh-btn:hover{background:#1d4ed8;}
+  .empty-msg{text-align:center;padding:2rem;color:var(--muted);font-size:13px;}
+  .footer-note{text-align:right;font-size:10px;color:var(--muted);padding-bottom:2rem;margin-top:0.5rem;font-family:'DM Mono',monospace;}
+
+  @media(max-width:900px){
+    .kpi-grid-6{grid-template-columns:repeat(3,1fr);}
+    .kpi-grid-4{grid-template-columns:repeat(2,1fr);}
+    .kpi-grid-3{grid-template-columns:repeat(3,1fr);}
+    .two-col,.three-col{grid-template-columns:1fr;}
+    .content{padding:1rem;}
+    .header{flex-direction:column;gap:10px;text-align:center;align-items:center;}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Dashboard de Inversiones — Renta Variable Chile</h1>
+    <p>Gestión Activa – Renta Variable Chile</p>
+  </div>
+  <div class="header-right">
+    <div class="date-badge"><span id="fecha-actual">—</span></div>
+    <div id="yf-status" style="font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:6px;">
+      <span id="yf-dot" style="width:8px;height:8px;border-radius:50%;background:#64748b;display:inline-block;"></span>
+      <span id="yf-txt">Precios: pendiente</span>
+    </div>
+  </div>
+</div>
+
+<!-- CAPITAL CARD (siempre visible) -->
+<div class="content" style="padding-bottom:0;">
+  <div id="capital-card" class="capital-card">
+    <div class="capital-main">
+      <div class="capital-bar"></div>
+      <div>
+        <div class="capital-lbl">Caja disponible por corredora</div>
+        <div class="capital-val" id="cap-total-saldo">—</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:2px;" id="cap-subtitle">carga el Excel para ver los saldos</div>
+      </div>
+    </div>
+    <div class="capital-cols" id="cap-cols">
+      <div class="capital-col"><div class="cl">—</div><div class="cv" style="color:var(--muted);">—</div><div class="cs">pendiente</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- DATOS EMBEBIDOS - Actualizado automáticamente -->
+<div id="loader" style="display:none;"></div>
+<script>
+// Datos embebidos al momento de generar este archivo
+const EMBEDDED_DATA = {"comp": [{"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Aplicateck", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "ENELAM", "FECHA_COMPRA": "2026-02-13", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 7939900.9834, "CANTIDAD": 103438.0, "PRECIO_COMPRA": 76.76, "PRECIO_ACTUAL": 78.77, "DIVIDENDOS": null, "VALOR_ACTUAL": 8147811.26, "GANANCIA": 207910.2766, "%_MARGEN": 0.0262, "Rentabilidad Solo Precio %": 0.0262, "Dias": 38.0, "PRECIO_OBJETIVO": 99.0, "DIVIDENDO_ANUAL_ACCION": 8.0, "DIVIDENDO_TOTAL_ESPERADO": 827504.0, "DIVIDEND_YIELD": 0.1016, "PESO_CARTERA": 0.0661}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Aplicateck", "st": 1.0, "CO_BOLSA": "BANCOCHILE", "ACCIONES": "VAPORES", "FECHA_COMPRA": "2024-04-01", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 99197610.1, "CANTIDAD": 1172410.0, "PRECIO_COMPRA": 84.61, "PRECIO_ACTUAL": 52.0, "DIVIDENDOS": 54147020.6323, "VALOR_ACTUAL": 115112340.6323, "GANANCIA": 15914730.5323, "%_MARGEN": 0.1604, "Rentabilidad Solo Precio %": -0.3854, "Dias": 721.0, "PRECIO_OBJETIVO": 58.0, "DIVIDENDO_ANUAL_ACCION": 6.0, "DIVIDENDO_TOTAL_ESPERADO": 7034460.0, "DIVIDEND_YIELD": 0.1154, "PESO_CARTERA": 0.9339}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "CCU", "FECHA_COMPRA": "2026-03-10", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 1484100.0, "CANTIDAD": 291.0, "PRECIO_COMPRA": 5100.0, "PRECIO_ACTUAL": 5172.7, "DIVIDENDOS": null, "VALOR_ACTUAL": 1505255.7, "GANANCIA": 21155.7, "%_MARGEN": 0.0143, "Rentabilidad Solo Precio %": 0.0143, "Dias": 13.0, "PRECIO_OBJETIVO": 5800.0, "DIVIDENDO_ANUAL_ACCION": 130.0, "DIVIDENDO_TOTAL_ESPERADO": 37830.0, "DIVIDEND_YIELD": 0.0251, "PESO_CARTERA": 0.0274}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "CONCHATORO", "FECHA_COMPRA": "2026-03-03", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3967572.0, "CANTIDAD": 4172.0, "PRECIO_COMPRA": 951.0, "PRECIO_ACTUAL": 875.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 3650500.0, "GANANCIA": -317072.0, "%_MARGEN": -0.0799, "Rentabilidad Solo Precio %": -0.0799, "Dias": 20.0, "PRECIO_OBJETIVO": 1100.0, "DIVIDENDO_ANUAL_ACCION": 45.0, "DIVIDENDO_TOTAL_ESPERADO": 187740.0, "DIVIDEND_YIELD": 0.0514, "PESO_CARTERA": 0.0664}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "ENEL CL", "FECHA_COMPRA": "2026-03-03", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2479170.0, "CANTIDAD": 35930.0, "PRECIO_COMPRA": 69.0, "PRECIO_ACTUAL": 73.01, "DIVIDENDOS": null, "VALOR_ACTUAL": 2623249.3, "GANANCIA": 144079.3, "%_MARGEN": 0.0581, "Rentabilidad Solo Precio %": 0.0581, "Dias": 20.0, "PRECIO_OBJETIVO": 85.0, "DIVIDENDO_ANUAL_ACCION": 5.0, "DIVIDENDO_TOTAL_ESPERADO": 179650.0, "DIVIDEND_YIELD": 0.0685, "PESO_CARTERA": 0.0477}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "ENELAM", "FECHA_COMPRA": "2025-12-10", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3968448.0, "CANTIDAD": 45096.0, "PRECIO_COMPRA": 88.0, "PRECIO_ACTUAL": 78.77, "DIVIDENDOS": null, "VALOR_ACTUAL": 3552211.92, "GANANCIA": -416236.08, "%_MARGEN": -0.1049, "Rentabilidad Solo Precio %": -0.1049, "Dias": 103.0, "PRECIO_OBJETIVO": 99.0, "DIVIDENDO_ANUAL_ACCION": 8.0, "DIVIDENDO_TOTAL_ESPERADO": 360768.0, "DIVIDEND_YIELD": 0.1016, "PESO_CARTERA": 0.0646}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "ENELAM", "FECHA_COMPRA": "2025-12-10", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3976408.8, "CANTIDAD": 44982.0, "PRECIO_COMPRA": 88.4, "PRECIO_ACTUAL": 78.77, "DIVIDENDOS": null, "VALOR_ACTUAL": 3543232.14, "GANANCIA": -433176.66, "%_MARGEN": -0.1089, "Rentabilidad Solo Precio %": -0.1089, "Dias": 103.0, "PRECIO_OBJETIVO": 99.0, "DIVIDENDO_ANUAL_ACCION": 8.0, "DIVIDENDO_TOTAL_ESPERADO": 359856.0, "DIVIDEND_YIELD": 0.1016, "PESO_CARTERA": 0.0644}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "ENELAM", "FECHA_COMPRA": "2026-01-16", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2999935.0, "CANTIDAD": 34664.0, "PRECIO_COMPRA": 87.2, "PRECIO_ACTUAL": 78.77, "DIVIDENDOS": null, "VALOR_ACTUAL": 2730483.28, "GANANCIA": -269451.72, "%_MARGEN": -0.0898, "Rentabilidad Solo Precio %": -0.0967, "Dias": 66.0, "PRECIO_OBJETIVO": 99.0, "DIVIDENDO_ANUAL_ACCION": 8.0, "DIVIDENDO_TOTAL_ESPERADO": 277312.0, "DIVIDEND_YIELD": 0.1016, "PESO_CARTERA": 0.0496}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "ENELAM", "FECHA_COMPRA": "2026-01-22", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3968458.0, "CANTIDAD": 46964.0, "PRECIO_COMPRA": 84.5, "PRECIO_ACTUAL": 78.77, "DIVIDENDOS": null, "VALOR_ACTUAL": 3699354.28, "GANANCIA": -269103.72, "%_MARGEN": -0.0678, "Rentabilidad Solo Precio %": -0.0678, "Dias": 60.0, "PRECIO_OBJETIVO": 99.0, "DIVIDENDO_ANUAL_ACCION": 8.0, "DIVIDENDO_TOTAL_ESPERADO": 375712.0, "DIVIDEND_YIELD": 0.1016, "PESO_CARTERA": 0.0672}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "ENELAM", "FECHA_COMPRA": "2026-02-13", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3968406.0, "CANTIDAD": 50877.0, "PRECIO_COMPRA": 78.0, "PRECIO_ACTUAL": 78.77, "DIVIDENDOS": null, "VALOR_ACTUAL": 4007581.29, "GANANCIA": 39175.29, "%_MARGEN": 0.0099, "Rentabilidad Solo Precio %": 0.0099, "Dias": 38.0, "PRECIO_OBJETIVO": 99.0, "DIVIDENDO_ANUAL_ACCION": 8.0, "DIVIDENDO_TOTAL_ESPERADO": 407016.0, "DIVIDEND_YIELD": 0.1016, "PESO_CARTERA": 0.0728}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "ENELAM", "FECHA_COMPRA": "2026-02-25", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3976396.0, "CANTIDAD": 52321.0, "PRECIO_COMPRA": 76.0, "PRECIO_ACTUAL": 78.77, "DIVIDENDOS": null, "VALOR_ACTUAL": 4121325.17, "GANANCIA": 144929.17, "%_MARGEN": 0.0364, "Rentabilidad Solo Precio %": 0.0364, "Dias": 26.0, "PRECIO_OBJETIVO": 99.0, "DIVIDENDO_ANUAL_ACCION": 8.0, "DIVIDENDO_TOTAL_ESPERADO": 418568.0, "DIVIDEND_YIELD": 0.1016, "PESO_CARTERA": 0.0749}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "ENTEL", "FECHA_COMPRA": "2026-02-12", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2972200.0, "CANTIDAD": 770.0, "PRECIO_COMPRA": 3860.0, "PRECIO_ACTUAL": 3875.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 2983750.0, "GANANCIA": 11550.0, "%_MARGEN": 0.0039, "Rentabilidad Solo Precio %": 0.0039, "Dias": 39.0, "PRECIO_OBJETIVO": 4300.0, "DIVIDENDO_ANUAL_ACCION": 150.0, "DIVIDENDO_TOTAL_ESPERADO": 115500.0, "DIVIDEND_YIELD": 0.0387, "PESO_CARTERA": 0.0542}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "LTM", "FECHA_COMPRA": "2026-02-13", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2975595.0, "CANTIDAD": 116690.0, "PRECIO_COMPRA": 25.5, "PRECIO_ACTUAL": 22.57, "DIVIDENDOS": null, "VALOR_ACTUAL": 2633693.3, "GANANCIA": -341901.7, "%_MARGEN": -0.1149, "Rentabilidad Solo Precio %": -0.1149, "Dias": 38.0, "PRECIO_OBJETIVO": 28.0, "DIVIDENDO_ANUAL_ACCION": 0.0, "DIVIDENDO_TOTAL_ESPERADO": 0.0, "DIVIDEND_YIELD": 0.0, "PESO_CARTERA": 0.0479}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "LTM", "FECHA_COMPRA": "2026-03-02", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2910915.0, "CANTIDAD": 129374.0, "PRECIO_COMPRA": 22.5, "PRECIO_ACTUAL": 22.57, "DIVIDENDOS": null, "VALOR_ACTUAL": 2919971.18, "GANANCIA": 9056.18, "%_MARGEN": 0.0031, "Rentabilidad Solo Precio %": 0.0031, "Dias": 21.0, "PRECIO_OBJETIVO": 28.0, "DIVIDENDO_ANUAL_ACCION": 0.0, "DIVIDENDO_TOTAL_ESPERADO": 0.0, "DIVIDEND_YIELD": 0.0, "PESO_CARTERA": 0.0531}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "VAPORES", "FECHA_COMPRA": "2024-03-22", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2981148.0, "CANTIDAD": 41988.0, "PRECIO_COMPRA": 71.0, "PRECIO_ACTUAL": 52.0, "DIVIDENDOS": 456695.0, "VALOR_ACTUAL": 2640071.0, "GANANCIA": -341077.0, "%_MARGEN": -0.1144, "Rentabilidad Solo Precio %": -0.2676, "Dias": 731.0, "PRECIO_OBJETIVO": 58.0, "DIVIDENDO_ANUAL_ACCION": 6.0, "DIVIDENDO_TOTAL_ESPERADO": 251928.0, "DIVIDEND_YIELD": 0.1154, "PESO_CARTERA": 0.048}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "VAPORES", "FECHA_COMPRA": "2026-01-22", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3968445.0, "CANTIDAD": 84435.0, "PRECIO_COMPRA": 47.0, "PRECIO_ACTUAL": 52.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 4390620.0, "GANANCIA": 422175.0, "%_MARGEN": 0.1064, "Rentabilidad Solo Precio %": 0.1064, "Dias": 60.0, "PRECIO_OBJETIVO": 58.0, "DIVIDENDO_ANUAL_ACCION": 6.0, "DIVIDENDO_TOTAL_ESPERADO": 506610.0, "DIVIDEND_YIELD": 0.1154, "PESO_CARTERA": 0.0798}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "ENTEL", "FECHA_COMPRA": "2026-02-13", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2985440.0, "CANTIDAD": 794.0, "PRECIO_COMPRA": 3760.0, "PRECIO_ACTUAL": 3875.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 3076750.0, "GANANCIA": 91310.0, "%_MARGEN": 0.0306, "Rentabilidad Solo Precio %": 0.0306, "Dias": 38.0, "PRECIO_OBJETIVO": 4300.0, "DIVIDENDO_ANUAL_ACCION": 150.0, "DIVIDENDO_TOTAL_ESPERADO": 119100.0, "DIVIDEND_YIELD": 0.0387, "PESO_CARTERA": 0.0559}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "LTM", "FECHA_COMPRA": "2026-02-13", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 2985769.5, "CANTIDAD": 117089.0, "PRECIO_COMPRA": 25.5, "PRECIO_ACTUAL": 22.57, "DIVIDENDOS": null, "VALOR_ACTUAL": 2642698.73, "GANANCIA": -343070.77, "%_MARGEN": -0.1149, "Rentabilidad Solo Precio %": -0.1149, "Dias": 38.0, "PRECIO_OBJETIVO": 28.0, "DIVIDENDO_ANUAL_ACCION": 0.0, "DIVIDENDO_TOTAL_ESPERADO": 0.0, "DIVIDEND_YIELD": 0.0, "PESO_CARTERA": 0.048}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "SMU", "FECHA_COMPRA": "2026-03-16", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 1486199.0, "CANTIDAD": 10393.0, "PRECIO_COMPRA": 143.0, "PRECIO_ACTUAL": 136.11, "DIVIDENDOS": null, "VALOR_ACTUAL": 1414591.23, "GANANCIA": -71607.77, "%_MARGEN": -0.0482, "Rentabilidad Solo Precio %": -0.0482, "Dias": 7.0, "PRECIO_OBJETIVO": 180.0, "DIVIDENDO_ANUAL_ACCION": 7.0, "DIVIDENDO_TOTAL_ESPERADO": 72751.0, "DIVIDEND_YIELD": 0.0514, "PESO_CARTERA": 0.0257}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "CENCOCUD", "FECHA_COMPRA": "2026-03-20", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 1484040.0, "CANTIDAD": 596.0, "PRECIO_COMPRA": 2490.0, "PRECIO_ACTUAL": 2385.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 1421460.0, "GANANCIA": -62580.0, "%_MARGEN": -0.0422, "Rentabilidad Solo Precio %": -0.0422, "Dias": null, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": 0.0258}, {"TIPO": "COMPRADO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "CMPC", "FECHA_COMPRA": "2026-03-20", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 1485520.0, "CANTIDAD": 1198.0, "PRECIO_COMPRA": 1240.0, "PRECIO_ACTUAL": 1215.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 1455570.0, "GANANCIA": -29950.0, "%_MARGEN": -0.0202, "Rentabilidad Solo Precio %": -0.0202, "Dias": null, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": 0.0265}], "ords": [{"TIPO": "ORDEN", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 0.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "CHILE", "FECHA_COMPRA": null, "FECHA_VENTA": null, "VIGENCIA_ORDEN": "2026-03-20", "VALOR_INVERSION": 1486155.0, "CANTIDAD": 9007.0, "PRECIO_COMPRA": 165.0, "PRECIO_ACTUAL": 166.61, "DIVIDENDOS": null, "VALOR_ACTUAL": 1500656.27, "GANANCIA": 0.0, "%_MARGEN": 0.0, "Rentabilidad Solo Precio %": 0.0098, "Dias": null, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}], "vend": [{"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "CCU", "FECHA_COMPRA": "2025-12-17", "FECHA_VENTA": "2026-01-15", "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3965360.0, "CANTIDAD": 679.0, "PRECIO_COMPRA": 5840.0, "PRECIO_ACTUAL": 6345.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 4308255.0, "GANANCIA": 342895.0, "%_MARGEN": 0.0865, "Rentabilidad Solo Precio %": 0.0865, "Dias": 96.0, "PRECIO_OBJETIVO": 6900.0, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}, {"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "CCU", "FECHA_COMPRA": "2025-12-17", "FECHA_VENTA": "2026-01-15", "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3972150.0, "CANTIDAD": 679.0, "PRECIO_COMPRA": 5850.0, "PRECIO_ACTUAL": 6345.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 4308255.0, "GANANCIA": 336105.0, "%_MARGEN": 0.0846, "Rentabilidad Solo Precio %": 0.0846, "Dias": 29.0, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}, {"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "ILC", "FECHA_COMPRA": "2025-07-31", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 4971400.0, "CANTIDAD": 469.0, "PRECIO_COMPRA": 10600.0, "PRECIO_ACTUAL": 20000.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 9380000.0, "GANANCIA": 4408600.0, "%_MARGEN": 0.8868, "Rentabilidad Solo Precio %": 0.8868, "Dias": 235.0, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}, {"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "SQM-A", "FECHA_COMPRA": "2025-08-30", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 3966300.0, "CANTIDAD": 117.0, "PRECIO_COMPRA": 33900.0, "PRECIO_ACTUAL": 58180.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 6807060.0, "GANANCIA": 2840760.0, "%_MARGEN": 0.7162, "Rentabilidad Solo Precio %": 0.7162, "Dias": 205.0, "PRECIO_OBJETIVO": 59000.0, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}, {"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "SQM-A", "FECHA_COMPRA": "2025-07-31", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 9923700.0, "CANTIDAD": 285.0, "PRECIO_COMPRA": 34820.0, "PRECIO_ACTUAL": 58180.0, "DIVIDENDOS": null, "VALOR_ACTUAL": 16581300.0, "GANANCIA": 6657600.0, "%_MARGEN": 0.6709, "Rentabilidad Solo Precio %": 0.6709, "Dias": 235.0, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}, {"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "VAPORES", "FECHA_COMPRA": "2025-12-23", "FECHA_VENTA": "2026-01-15", "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 4002520.0, "CANTIDAD": 85160.0, "PRECIO_COMPRA": 47.0, "PRECIO_ACTUAL": 50.7, "DIVIDENDOS": null, "VALOR_ACTUAL": 4317612.0, "GANANCIA": 315092.0, "%_MARGEN": 0.0787, "Rentabilidad Solo Precio %": 0.0787, "Dias": 23.0, "PRECIO_OBJETIVO": 53.0, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}, {"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "CONSORCIO", "ACCIONES": "VAPORES", "FECHA_COMPRA": "2025-12-29", "FECHA_VENTA": null, "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 1985864.4, "CANTIDAD": 42433.0, "PRECIO_COMPRA": 46.8, "PRECIO_ACTUAL": 51.0, "DIVIDENDOS": 0.0, "VALOR_ACTUAL": 2164083.0, "GANANCIA": 178218.6, "%_MARGEN": 0.0897, "Rentabilidad Solo Precio %": 0.0897, "Dias": 84.0, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}, {"TIPO": "VENDIDO", "NOMBRE_CARTERA": "Claudio Gallegos", "st": 1.0, "CO_BOLSA": "BCOESTADO", "ACCIONES": "VAPORES", "FECHA_COMPRA": "2025-12-26", "FECHA_VENTA": "2026-01-15", "VIGENCIA_ORDEN": null, "VALOR_INVERSION": 4961316.5, "CANTIDAD": 105785.0, "PRECIO_COMPRA": 46.9, "PRECIO_ACTUAL": 50.7, "DIVIDENDOS": 0.0, "VALOR_ACTUAL": 5363299.5, "GANANCIA": 401983.0, "%_MARGEN": 0.081, "Rentabilidad Solo Precio %": 0.081, "Dias": 20.0, "PRECIO_OBJETIVO": null, "DIVIDENDO_ANUAL_ACCION": null, "DIVIDENDO_TOTAL_ESPERADO": null, "DIVIDEND_YIELD": null, "PESO_CARTERA": null}], "caja": [{"corredora": "BancoEstado", "capital": 50000000, "caja_pesos": 17281805, "caja_dolar": 0, "saldo": 17281805, "ordenes": 1499741, "n_ordenes": 1, "saldo_neto": 15782064}, {"corredora": "Consorcio", "capital": 0, "caja_pesos": 27818991, "caja_dolar": 12073463, "saldo": 39892454, "ordenes": 0, "n_ordenes": 0, "saldo_neto": 39892454}, {"corredora": "Banco de Chile", "capital": 0, "caja_pesos": 0, "caja_dolar": 0, "saldo": 0, "ordenes": 0, "n_ordenes": 0, "saldo_neto": 0}], "updated": "23/03/2026 17:23"};
+</script>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+<div class="content">
+
+  <!-- FILTROS -->
+  <div class="filters-bar">
+    <div class="filter-group">
+      <span class="filter-label">Cartera</span>
+      <button class="fbtn active-cartera" onclick="setCartera('todas',this)">Todas</button>
+      <button class="fbtn" onclick="setCartera('Claudio Gallegos',this)">Claudio Gallegos</button>
+      <button class="fbtn" onclick="setCartera('Aplicateck',this)">Aplicateck</button>
+    </div>
+    <div class="filter-sep"></div>
+    <div class="filter-group">
+      <span class="filter-label">Corredora</span>
+      <button class="fbtn active-corredora" onclick="setCorredora('todas',this)">Todas</button>
+      <button class="fbtn" onclick="setCorredora('BCOESTADO',this)">BancoEstado</button>
+      <button class="fbtn" onclick="setCorredora('CONSORCIO',this)">Consorcio</button>
+      <button class="fbtn" onclick="setCorredora('BANCOCHILE',this)">Banco de Chile</button>
+    </div>
+    <div class="filter-result" id="filter-result">—</div>
+  </div>
+
+  <!-- SEC 1 -->
+  <div class="sec-hdr">
+    <span class="sec-tag tag-actual">Cartera actual</span>
+    <h2>Posiciones abiertas</h2>
+    <span style="margin-left:auto;font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;">Datos al: 23/03/2026 17:23</span>
+  </div>
+  <div class="kpi-grid kpi-grid-6" id="kpi-actual"></div>
+  <div class="two-col">
+    <div class="card"><div class="card-title"><span class="dot" style="background:#2563eb;"></span>Resultado por corredora</div><div id="corredoras"></div></div>
+    <div class="card"><div class="card-title"><span class="dot" style="background:#16a34a;"></span>Posiciones destacadas</div><div id="destacadas"></div></div>
+  </div>
+  <div class="full-card">
+    <div class="card-title"><span class="dot" style="background:#2563eb;"></span>Detalle posiciones activas</div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th>Acción</th><th>Cartera</th><th>Corredora</th><th>F.Compra</th>
+        <th style="text-align:right;">P.Compra</th><th style="text-align:right;">P.Actual</th>
+        <th style="text-align:right;">P.Objetivo</th><th style="text-align:right;">Val.Inversión</th>
+        <th style="text-align:right;">Val.Actual</th><th style="text-align:right;">Ganancia</th>
+        <th style="text-align:right;">% Rent.</th>
+      </tr></thead>
+      <tbody id="tbody-activas"></tbody>
+    </table></div>
+  </div>
+  <div class="full-card">
+    <div class="card-title"><span class="dot" style="background:#0891b2;"></span>Distribución valor actual por acción</div>
+    <div class="chart-container"><canvas id="distChart"></canvas></div>
+  </div>
+
+  <hr class="hr-div">
+
+  <!-- SEC 2 -->
+  <div class="sec-hdr"><span class="sec-tag tag-ventas">Ventas realizadas</span><h2>Operaciones cerradas</h2></div>
+  <div class="kpi-grid kpi-grid-4" id="kpi-ventas"></div>
+  <div class="three-col" id="highlights-ventas"></div>
+  <div class="full-card">
+    <div class="card-title"><span class="dot" style="background:#7c3aed;"></span>Detalle operaciones vendidas</div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th>Acción</th><th>Cartera</th><th>Corredora</th><th>F.Compra</th><th>F.Venta</th>
+        <th style="text-align:right;">Val.Inversión</th><th style="text-align:right;">Val.Venta</th>
+        <th style="text-align:right;">Ganancia</th><th style="text-align:right;">% Rent.</th>
+      </tr></thead>
+      <tbody id="tbody-ventas"></tbody>
+    </table></div>
+  </div>
+
+  <hr class="hr-div">
+
+  <!-- SEC 3 -->
+  <div class="sec-hdr"><span class="sec-tag tag-comprar">Por comprar</span><h2>Órdenes pendientes de ejecución</h2></div>
+  <div class="kpi-grid kpi-grid-3" id="kpi-ordenes"></div>
+  <div class="full-card">
+    <div class="card-title"><span class="dot" style="background:#d97706;"></span>Detalle órdenes pendientes</div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th>Acción</th><th>Cartera</th><th>Corredora</th><th>Vigencia</th>
+        <th style="text-align:right;">P.Actual</th><th style="text-align:right;">Monto Aprox.</th><th>Estado</th>
+      </tr></thead>
+      <tbody id="tbody-ordenes"></tbody>
+    </table></div>
+  </div>
+
+  <div class="footer-note" id="footer-note">—</div>
+</div>
+</div>
+
+<script>
+let allData = { comp:[], ords:[], vend:[] };
+
+// Mapa de tickers Yahoo Finance (Bolsa de Santiago = .SN)
+const TICKER_MAP = {
+  'AGUAS-A':    'AGUAS-A.SN',
+  'ANDINA-A':   'ANDINA-A.SN',
+  'ANDINA-B':   'ANDINA-B.SN',
+  'CCU':        'CCU.SN',
+  'CENCOCUD':   'CENCOSUD.SN',
+  'CHILE':      'CHILE.SN',
+  'CMPC':       'CMPC.SN',
+  'CONCHATORO': 'CONCHATORO.SN',
+  'COPEC':      'COPEC.SN',
+  'ENEL CL':    'ENELCHILE.SN',
+  'ENELAM':     'ENELAM.SN',
+  'ENTEL':      'ENTEL.SN',
+  'ILC':        'ILC.SN',
+  'LTM':        'LTM.SN',
+  'SMU':        'SMU.SN',
+  'SQM-A':      'SQM-A.SN',
+  'VAPORES':    'VAPORES.SN',
+};
+
+let preciosYF = {}; // Precios obtenidos de Yahoo Finance
+
+async function fetchPreciosYahoo(acciones) {
+  const tickers = [...new Set(acciones)].map(a => TICKER_MAP[a.trim()]).filter(Boolean);
+  if(!tickers.length) return;
+
+  document.getElementById('yf-dot').style.background = '#f59e0b';
+  document.getElementById('yf-txt').textContent = 'Precios: actualizando...';
+
+  // Yahoo Finance v8 API via proxy CORS
+  const proxy = 'https://query1.finance.yahoo.com/v8/finance/chart/';
+  let ok = 0;
+
+  for(const ticker of tickers) {
+    try {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1d`;
+      const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`);
+      if(!res.ok) continue;
+      const data = await res.json();
+      const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
+      if(price) {
+        // Buscar el nombre de acción correspondiente
+        for(const [nombre, yfticker] of Object.entries(TICKER_MAP)){
+          if(yfticker === ticker){
+            preciosYF[nombre] = price;
+          }
+        }
+        ok++;
+      }
+    } catch(e) { /* ignorar errores individuales */ }
+  }
+
+  if(ok > 0){
+    document.getElementById('yf-dot').style.background = '#16a34a';
+    const now = new Date();
+    document.getElementById('yf-txt').textContent = `Precios YF: ${now.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})} (${ok}/${tickers.length})`;
+  } else {
+    document.getElementById('yf-dot').style.background = '#dc2626';
+    document.getElementById('yf-txt').textContent = 'Precios: usando Excel';
+  }
+}
+let filtCartera = 'todas';
+let filtCorredora = 'todas';
+let distChartInstance = null;
+
+function fclp(v) {
+  if(v==null||isNaN(v)) return '—';
+  v=parseFloat(v); const s='$'+Math.round(Math.abs(v)).toLocaleString('es-CL');
+  return v<0?'-'+s:s;
+}
+function fpct(v) {
+  if(v==null||isNaN(v)) return '—';
+  v=parseFloat(v); const p=Math.abs(v)<2?v*100:v;
+  return (p>=0?'+':'')+p.toFixed(2)+'%';
+}
+function sn(v){return isNaN(parseFloat(v))?0:parseFloat(v);}
+function fdate(v){
+  if(!v) return '—';
+  try{const d=v instanceof Date?v:new Date(v);return isNaN(d)?'—':d.toLocaleDateString('es-CL',{day:'2-digit',month:'short',year:'2-digit'});}
+  catch{return '—';}
+}
+function excelDate(s){if(!s||isNaN(s))return null;const d=new Date((s-25569)*86400*1000);return isNaN(d)?null:d;}
+function getDate(r,col){const v=r[col];if(!v)return null;if(v instanceof Date)return v;if(typeof v==='number')return excelDate(v);try{const d=new Date(v);return isNaN(d)?null:d;}catch{return null;}}
+
+function loadDesdeEmbedded() {
+  try {
+    // Mapear campos del Excel a los nombres que usa el dashboard
+    function mapRow(r) {
+      return {
+        TIPO: r.TIPO,
+        NOMBRE_CARTERA: r.NOMBRE_CARTERA,
+        CO_BOLSA: r.CO_BOLSA,
+        ACCIONES: r.ACCIONES,
+        CANTIDAD: r.CANTIDAD,
+        FECHA_COMPRA: r.FECHA_COMPRA,
+        FECHA_VENTA: r.FECHA_VENTA,
+        VIGENCIA_ORDEN: r.VIGENCIA_ORDEN,
+        VALOR_INVERSION: r.VALOR_INVERSION,
+        PRECIO_COMPRA: r.PRECIO_COMPRA,
+        PRECIO_ACTUAL: r.PRECIO_ACTUAL,
+        VALOR_ACTUAL: r.VALOR_ACTUAL,
+        GANANCIA: r.GANANCIA,
+        '%_MARGEN': r['%_MARGEN'],
+        PRECIO_OBJETIVO: r.PRECIO_OBJETIVO,
+        DIVIDENDO_TOTAL_ESPERADO: r.DIVIDENDO_TOTAL_ESPERADO,
+        DIVIDEND_YIELD: r.DIVIDEND_YIELD,
+      };
+    }
+    allData.comp = EMBEDDED_DATA.comp.map(mapRow);
+    allData.ords = EMBEDDED_DATA.ords.map(mapRow);
+    allData.vend = EMBEDDED_DATA.vend.map(mapRow);
+    allData.caja = EMBEDDED_DATA.caja;
+
+    document.getElementById('loader').style.display='none';
+    document.getElementById('dashboard').style.display='block';
+
+    const now = new Date();
+    document.getElementById('fecha-actual').textContent =
+      now.toLocaleDateString('es-CL',{day:'2-digit',month:'long',year:'numeric'}) + ' · ' +
+      now.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+
+    document.getElementById('footer-note').textContent =
+      'Datos al: ' + EMBEDDED_DATA.updated + ' · Actualizado con Yahoo Finance al abrir';
+
+    const todasAcciones = [...allData.comp, ...allData.ords]
+      .map(r => String(r.ACCIONES||'').trim()).filter(Boolean);
+    fetchPreciosYahoo(todasAcciones).then(() => { renderDashboard(); });
+
+  } catch(err) { alert('Error: ' + err.message); }
+}
+
+function loadExcel(event) {
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+      const ws=wb.Sheets['DetalleAcciones V2'];
+      const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      let hi=0;
+      for(let i=0;i<10;i++){if(raw[i]&&raw[i].includes('TIPO')){hi=i;break;}}
+      const headers=raw[hi].map(h=>h?String(h).trim().toUpperCase().replace(/ /g,'_'):'');
+      const rows=raw.slice(hi+1).map(r=>{const o={};headers.forEach((h,i)=>{o[h]=r[i];});return o;});
+      allData.comp=rows.filter(r=>String(r.TIPO||'').trim()==='COMPRADO');
+      allData.ords=rows.filter(r=>String(r.TIPO||'').trim()==='ORDEN');
+      allData.vend=rows.filter(r=>String(r.TIPO||'').trim()==='VENDIDO');
+      // Leer hoja Control_Caja
+      const wsCaja = wb.Sheets['Control_Caja'];
+      allData.caja = [];
+      if(wsCaja){
+        const rawCaja = XLSX.utils.sheet_to_json(wsCaja, {header:1, defval:null});
+        const VALIDAS = ['BancoEstado','Consorcio','Banco de Chile'];
+        for(let i=0; i<rawCaja.length; i++){
+          const row = rawCaja[i];
+          if(!row || !row[0]) continue;
+          const nombre = String(row[0]).trim();
+          if(!VALIDAS.includes(nombre)) continue;
+          const cajap = parseFloat(row[2])||0;
+          const cajad = parseFloat(row[3])||0;
+          const total = cajap + cajad;
+          const ord   = parseFloat(row[5])||0;
+          allData.caja.push({
+            corredora:  nombre,
+            capital:    parseFloat(row[1])||0,
+            caja_pesos: cajap,
+            caja_dolar: cajad,
+            saldo:      total,
+            ordenes:    ord,
+            n_ordenes:  parseInt(row[6])||0,
+            saldo_neto: total - ord,
+          });
+        }
+      }
+      document.getElementById('loader').style.display='none';
+      document.getElementById('dashboard').style.display='block';
+
+      // Obtener precios de Yahoo Finance
+      const todasAcciones = [...allData.comp, ...allData.ords, ...allData.vend]
+        .map(r => String(r.ACCIONES||'').trim()).filter(Boolean);
+      fetchPreciosYahoo(todasAcciones).then(() => {
+        renderDashboard();
+      });
+      const now=new Date();
+      document.getElementById('fecha-actual').textContent=
+        now.toLocaleDateString('es-CL',{day:'2-digit',month:'long',year:'numeric'})+' · '+
+        now.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+      document.getElementById('footer-note').textContent=
+        'Actualizado: '+now.toLocaleDateString('es-CL')+' '+now.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})+
+        ' · Fuente: '+file.name+' · Hoja: DetalleAcciones V2';
+      renderDashboard();
+    }catch(err){alert('Error al leer el archivo: '+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function filterData(arr) {
+  return arr.filter(r=>{
+    const cart=String(r.NOMBRE_CARTERA||'').trim();
+    const corr=String(r.CO_BOLSA||'').trim();
+    const cartOk=filtCartera==='todas'||cart===filtCartera;
+    const corrOk=filtCorredora==='todas'||corr===filtCorredora;
+    return cartOk&&corrOk;
+  });
+}
+
+function setCartera(val, btn) {
+  filtCartera=val;
+  document.querySelectorAll('.filter-group .fbtn').forEach(b=>{
+    if(['todas','Claudio Gallegos','Aplicateck'].includes(b.textContent.trim())||b.textContent==='Todas'){
+      b.classList.remove('active-cartera');
+    }
+  });
+  // solo quitar active-cartera de botones de cartera
+  const allBtns = document.querySelectorAll('.filter-group .fbtn');
+  allBtns.forEach(b=>{
+    const t=b.textContent.trim();
+    if(t==='Todas'||t==='Claudio Gallegos'||t==='Aplicateck') b.classList.remove('active-cartera');
+  });
+  btn.classList.add('active-cartera');
+  renderDashboard();
+}
+
+function setCorredora(val, btn) {
+  filtCorredora=val;
+  document.querySelectorAll('.filter-group .fbtn').forEach(b=>{
+    const t=b.textContent.trim();
+    if(t==='Todas'||t==='BancoEstado'||t==='Consorcio'||t==='Banco de Chile') b.classList.remove('active-corredora');
+  });
+  btn.classList.add('active-corredora');
+  renderDashboard();
+}
+
+function getPrecioActual(r) {
+  const accion = String(r.ACCIONES||'').trim();
+  // Preferir precio de Yahoo Finance si está disponible
+  if(preciosYF[accion]) return preciosYF[accion];
+  // Fallback al precio del Excel
+  return sn(r.PRECIO_ACTUAL);
+}
+
+function getValorActual(r) {
+  const precioActual = getPrecioActual(r);
+  const cantidad = sn(r.CANTIDAD);
+  if(cantidad > 0) return precioActual * cantidad;
+  // Si no hay cantidad, usar VALOR_ACTUAL del Excel ajustado por ratio
+  const precioExcel = sn(r.PRECIO_ACTUAL);
+  if(precioExcel > 0 && precioActual > 0){
+    return sn(r.VALOR_ACTUAL) * (precioActual / precioExcel);
+  }
+  return sn(r.VALOR_ACTUAL);
+}
+
+function getGanancia(r) {
+  const valorActual = getValorActual(r);
+  return valorActual - sn(r.VALOR_INVERSION);
+}
+
+function getMargen(r) {
+  const inv = sn(r.VALOR_INVERSION);
+  if(inv === 0) return 0;
+  return getGanancia(r) / inv;
+}
+
+function renderCapital() {
+  var caja = allData.caja || [];
+  if(!caja.length){
+    document.getElementById('cap-total-saldo').textContent = 'Sin datos';
+    document.getElementById('cap-subtitle').textContent = 'Agrega la hoja Control_Caja al Excel';
+    document.getElementById('cap-cols').innerHTML = '';
+    return;
+  }
+  var totalSaldo=0, totalOrd=0, totalNeto=0;
+  for(var i=0;i<caja.length;i++){totalSaldo+=caja[i].saldo;totalOrd+=caja[i].ordenes;totalNeto+=caja[i].saldo_neto;}
+  document.getElementById('cap-total-saldo').textContent = fclp(totalSaldo);
+  document.getElementById('cap-subtitle').textContent = 'total caja liquida en '+caja.length+' corredoras';
+  var corrColors={'BancoEstado':'var(--green)','Consorcio':'var(--accent)','Banco de Chile':'var(--amber)'};
+  var cols='';
+  for(var j=0;j<caja.length;j++){
+    var r=caja[j];
+    var parts=[];
+    if(r.caja_pesos>0) parts.push('Pesos $'+Math.round(r.caja_pesos).toLocaleString('es-CL'));
+    if(r.caja_dolar>0) parts.push('Dolar $'+Math.round(r.caja_dolar).toLocaleString('es-CL'));
+    var sub=parts.length?parts.join(' + '):'Sin caja disponible';
+    var ordTxt=r.ordenes>0?' · '+r.n_ordenes+' ord '+fclp(r.ordenes):'';
+    var color=r.saldo>0?(corrColors[r.corredora]||'var(--navy)'):'var(--muted)';
+    cols+='<div class="capital-col">';
+    cols+='<div class="cl">'+r.corredora.toUpperCase()+'</div>';
+    cols+='<div class="cv" style="color:'+color+';">'+(r.saldo>0?fclp(r.saldo):'—')+'</div>';
+    cols+='<div class="cs">'+sub+ordTxt+'</div>';
+    cols+='</div>';
+  }
+  cols+='<div class="capital-col" style="border-left:1px solid #fcd34d;padding-left:1.2rem;">';
+  cols+='<div class="cl">ORDENES TOTALES</div>';
+  cols+='<div class="cv" style="color:var(--amber);">'+fclp(totalOrd)+'</div>';
+  cols+='<div class="cs">comprometido pendiente ejecucion</div></div>';
+  cols+='<div class="capital-col" style="border-left:1px solid #fcd34d;padding-left:1.2rem;">';
+  cols+='<div class="cl">SALDO NETO TOTAL</div>';
+  cols+='<div class="cv" style="color:var(--navy);">'+fclp(totalNeto)+'</div>';
+  cols+='<div class="cs">si todas las ordenes se ejecutan</div></div>';
+  document.getElementById('cap-cols').innerHTML=cols;
+}
+
+function renderDashboard() {
+  renderCapital();
+  const comp=filterData(allData.comp);
+  const ords=filterData(allData.ords);
+  const vend=filterData(allData.vend);
+
+  // Filtro resultado label
+  const lc=filtCartera==='todas'?'Todas las carteras':filtCartera;
+  const lr=filtCorredora==='todas'?'Todas las corredoras':
+    filtCorredora==='BCOESTADO'?'BancoEstado':
+    filtCorredora==='CONSORCIO'?'Consorcio':'Banco de Chile';
+  document.getElementById('filter-result').textContent=
+    `${lc}  ·  ${lr}  ·  ${comp.length} posiciones`;
+
+  // ── SEC 1 KPIs ──────────────────────────────
+  const vc=comp.reduce((s,r)=>s+getValorActual(r),0);
+  const ci=comp.reduce((s,r)=>s+sn(r.VALOR_INVERSION),0);
+  const gnr=comp.reduce((s,r)=>s+getGanancia(r),0);
+  const ra=ci>0?(gnr/ci)*100:0;
+  const div=comp.reduce((s,r)=>s+sn(r.DIVIDENDO_TOTAL_ESPERADO),0);
+  const dyl=comp.filter(r=>sn(r.DIVIDEND_YIELD)>0);
+  const dy=dyl.length?dyl.reduce((s,r)=>s+sn(r.DIVIDEND_YIELD),0)/dyl.length*100:0;
+
+  document.getElementById('kpi-actual').innerHTML=`
+    <div class="kpi"><div class="lbl">Valor cartera</div><div class="val">${fclp(vc)}</div><div class="sub">${comp.length} posiciones</div></div>
+    <div class="kpi"><div class="lbl">Capital invertido</div><div class="val">${fclp(ci)}</div><div class="sub">posiciones abiertas</div></div>
+    <div class="kpi ${gnr>=0?'green':'red'}"><div class="lbl">Ganancia no realizada</div><div class="val ${gnr>=0?'pos':'neg'}">${fclp(gnr)}</div><div class="sub">resultado abierto</div></div>
+    <div class="kpi ${ra>=0?'green':'red'}"><div class="lbl">Rentabilidad actual</div><div class="val ${ra>=0?'pos':'neg'}">${(ra>=0?'+':'')+ra.toFixed(2)}%</div><div class="sub">solo abiertas</div></div>
+    <div class="kpi amber"><div class="lbl">Dividendos esperados</div><div class="val amber">${fclp(div)}</div><div class="sub">total anual estimado</div></div>
+    <div class="kpi amber"><div class="lbl">Dividend yield</div><div class="val amber">${dy.toFixed(2)}%</div><div class="sub">promedio cartera</div></div>
+  `;
+
+  // Corredoras
+  const corrMap={};
+  comp.forEach(r=>{
+    const c=String(r.CO_BOLSA||'').trim();
+    if(!corrMap[c]) corrMap[c]={val:0,gan:0};
+    corrMap[c].val+=sn(r.VALOR_ACTUAL); corrMap[c].gan+=sn(r.GANANCIA);
+  });
+  const tv=Object.values(corrMap).reduce((s,v)=>s+v.val,0);
+  const corrColors={'BCOESTADO':'#2563eb','CONSORCIO':'#16a34a','BANCOCHILE':'#d97706'};
+  const corrNames={'BCOESTADO':'BancoEstado','CONSORCIO':'Consorcio','BANCOCHILE':'Banco de Chile'};
+  let corrHTML=Object.entries(corrMap).map(([k,v])=>`
+    <div class="corr-row">
+      <span class="corr-name">${corrNames[k]||k}</span>
+      <div class="corr-bar-wrap"><div class="corr-bar" style="width:${tv>0?(v.val/tv*100).toFixed(1):0}%;background:${corrColors[k]||'#64748b'};"></div></div>
+      <span class="corr-val" style="color:${corrColors[k]||'#64748b'};">${fclp(v.gan)}</span>
+    </div>`).join('');
+  const tg=Object.values(corrMap).reduce((s,v)=>s+v.gan,0);
+  corrHTML+=`<div class="corr-row" style="border-top:1px solid var(--border);padding-top:9px;margin-top:4px;">
+    <span class="corr-name" style="font-weight:600;">Consolidado</span>
+    <div class="corr-bar-wrap"></div>
+    <span class="corr-val" style="font-size:13px;color:var(--navy);">${fclp(tg)}</span>
+  </div>`;
+  document.getElementById('corredoras').innerHTML=corrHTML;
+
+  // Destacadas
+  const sorted=[...comp].sort((a,b)=>sn(b.VALOR_ACTUAL)-sn(a.VALOR_ACTUAL));
+  const mayor=sorted[0];
+  const peorPos=[...comp].sort((a,b)=>sn(a['%_MARGEN'])-sn(b['%_MARGEN']))[0];
+  const accionMap={};
+  comp.forEach(r=>{const k=String(r.ACCIONES||'').trim();if(!accionMap[k])accionMap[k]={val:0,gan:0,cnt:0};accionMap[k].val+=sn(r.VALOR_ACTUAL);accionMap[k].gan+=sn(r.GANANCIA);accionMap[k].cnt++;});
+  const topAccion=Object.entries(accionMap).sort((a,b)=>b[1].val-a[1].val)[0];
+  document.getElementById('destacadas').innerHTML=!mayor?'<div class="empty-msg">Sin datos</div>':`
+    <div class="corr-row">
+      <div style="flex:1;"><div style="font-size:12px;font-weight:500;">${mayor.ACCIONES} <span style="font-size:10px;color:var(--muted);">${mayor.CO_BOLSA}</span></div><div style="font-size:10px;color:var(--muted);">Mayor posición</div></div>
+      <div style="text-align:right;"><div class="num">${fclp(sn(mayor.VALOR_ACTUAL))}</div><span class="badge ${sn(mayor['%_MARGEN'])>=0?'pos':'neg'}">${fpct(sn(mayor['%_MARGEN']))}</span></div>
+    </div>
+    ${peorPos?`<div class="corr-row">
+      <div style="flex:1;"><div style="font-size:12px;font-weight:500;">${peorPos.ACCIONES} <span style="font-size:10px;color:var(--muted);">${peorPos.CO_BOLSA}</span></div><div style="font-size:10px;color:var(--muted);">Bajo revisión</div></div>
+      <div style="text-align:right;"><div class="num">${fclp(sn(peorPos.VALOR_ACTUAL))}</div><span class="badge neg">${fpct(sn(peorPos['%_MARGEN']))}</span></div>
+    </div>`:''}
+    ${topAccion?`<div class="corr-row">
+      <div style="flex:1;"><div style="font-size:12px;font-weight:500;">${topAccion[0]} <span style="font-size:10px;color:var(--muted);">x${topAccion[1].cnt} compras</span></div><div style="font-size:10px;color:var(--muted);">Mayor concentración</div></div>
+      <div style="text-align:right;"><div class="num">${fclp(topAccion[1].val)}</div><span class="badge ${topAccion[1].gan>=0?'pos':'neg'}">${fclp(topAccion[1].gan)}</span></div>
+    </div>`:''}`;
+
+  // Tabla activas
+  document.getElementById('tbody-activas').innerHTML=comp.length===0?
+    `<tr><td colspan="11" class="empty-msg">No hay posiciones para el filtro seleccionado</td></tr>`:
+    comp.map(r=>{
+      const g=sn(r.GANANCIA),p=sn(r['%_MARGEN']);
+      const fd=getDate(r,'FECHA_COMPRA');
+      const cart=String(r.NOMBRE_CARTERA||'').trim();
+      return `<tr>
+        <td><span class="chip">${r.ACCIONES||'—'}</span></td>
+        <td style="font-size:10px;color:var(--muted);">${cart}</td>
+        <td style="font-size:10px;color:var(--muted);">${r.CO_BOLSA||'—'}</td>
+        <td style="color:var(--muted);">${fd?fd.toLocaleDateString('es-CL',{day:'2-digit',month:'short',year:'2-digit'}):'—'}</td>
+        <td class="num" style="text-align:right;">$${Math.round(sn(r.PRECIO_COMPRA)).toLocaleString('es-CL')}</td>
+        <td class="num" style="text-align:right;">$${Math.round(sn(r.PRECIO_ACTUAL)).toLocaleString('es-CL')}</td>
+        <td class="num" style="text-align:right;">${r.PRECIO_OBJETIVO?'$'+Math.round(sn(r.PRECIO_OBJETIVO)).toLocaleString('es-CL'):'—'}</td>
+        <td class="num" style="text-align:right;">${fclp(sn(r.VALOR_INVERSION))}</td>
+        <td class="num" style="text-align:right;">${fclp(sn(r.VALOR_ACTUAL))}</td>
+        <td class="num ${g>=0?'pos':'neg'}" style="text-align:right;">${fclp(g)}</td>
+        <td style="text-align:right;"><span class="badge ${p>=0?'pos':'neg'}">${fpct(p/100<-1||p/100>1?p/100:p)}</span></td>
+      </tr>`;
+    }).join('');
+
+  // Chart
+  if(distChartInstance) distChartInstance.destroy();
+  const sorted2=Object.entries(accionMap).sort((a,b)=>b[1].val-a[1].val);
+  if(sorted2.length){
+    const chartColors=['#2563eb','#0891b2','#dc2626','#16a34a','#d97706','#7c3aed','#0f766e','#be185d','#9f1239'];
+    distChartInstance=new Chart(document.getElementById('distChart'),{
+      type:'bar',
+      data:{labels:sorted2.map(([k,v])=>v.cnt>1?`${k} x${v.cnt}`:k),
+        datasets:[{data:sorted2.map(([,v])=>v.val),backgroundColor:chartColors.slice(0,sorted2.length),borderRadius:4,borderSkipped:false}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fclp(c.raw)}}},
+        scales:{x:{grid:{display:false},ticks:{font:{size:11,family:'DM Mono'},color:'#64748b'}},
+          y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10},color:'#64748b',callback:v=>'$'+(v/1000000).toFixed(1)+'M'}}}}
+    });
+  }
+
+  // ── SEC 2 VENTAS ────────────────────────────
+  const gr=vend.reduce((s,r)=>s+sn(r.GANANCIA),0);
+  const cv2=vend.reduce((s,r)=>s+sn(r.VALOR_INVERSION),0);
+  const rv=cv2>0?(gr/cv2)*100:0;
+  document.getElementById('kpi-ventas').innerHTML=`
+    <div class="kpi green"><div class="lbl">Ganancia realizada</div><div class="val pos">${fclp(gr)}</div><div class="sub">operaciones cerradas</div></div>
+    <div class="kpi green"><div class="lbl">Rentabilidad ventas</div><div class="val pos">${(rv>=0?'+':'')+rv.toFixed(2)}%</div><div class="sub">sobre capital vendido</div></div>
+    <div class="kpi"><div class="lbl">Ops. cerradas</div><div class="val blue">${vend.length}</div><div class="sub">posiciones vendidas</div></div>
+    <div class="kpi"><div class="lbl">Capital recuperado</div><div class="val">${fclp(vend.reduce((s,r)=>s+sn(r.VALOR_ACTUAL),0))}</div><div class="sub">valor de venta total</div></div>
+  `;
+
+  if(vend.length>0){
+    const mv=vend.reduce((a,b)=>sn(a['%_MARGEN'])>sn(b['%_MARGEN'])?a:b);
+    const pv=vend.reduce((a,b)=>sn(a['%_MARGEN'])<sn(b['%_MARGEN'])?a:b);
+    const pg=gr/vend.length;
+    document.getElementById('highlights-ventas').innerHTML=`
+      <div class="hl-card"><div class="hl-lbl">Mejor operación</div><div class="hl-name">${mv.ACCIONES||'—'}</div><div class="hl-val">${mv.CO_BOLSA} · ${fclp(sn(mv.GANANCIA))}</div><div class="hl-badge"><span class="badge pos">${fpct(sn(mv['%_MARGEN']))}</span></div></div>
+      <div class="hl-card"><div class="hl-lbl">Menor rentabilidad</div><div class="hl-name">${pv.ACCIONES||'—'}</div><div class="hl-val">${pv.CO_BOLSA} · ${fclp(sn(pv.GANANCIA))}</div><div class="hl-badge"><span class="badge ${sn(pv['%_MARGEN'])>=0?'pos':'neg'}">${fpct(sn(pv['%_MARGEN']))}</span></div></div>
+      <div class="hl-card"><div class="hl-lbl">Ganancia promedio</div><div class="hl-name" style="color:var(--green);">${fclp(pg)}</div><div class="hl-val">sobre ${vend.length} operaciones</div><div class="hl-badge"><span class="badge pos">${(rv>=0?'+':'')+rv.toFixed(2)}% rentabilidad</span></div></div>`;
+  } else {
+    document.getElementById('highlights-ventas').innerHTML=`<div class="hl-card"><div class="empty-msg">Sin ventas para el filtro seleccionado</div></div><div></div><div></div>`;
+  }
+
+  document.getElementById('tbody-ventas').innerHTML=vend.length===0?
+    `<tr><td colspan="9" class="empty-msg">No hay ventas para el filtro seleccionado</td></tr>`:
+    vend.map(r=>{
+      const g=sn(r.GANANCIA),p=sn(r['%_MARGEN']);
+      const fc=getDate(r,'FECHA_COMPRA'),fv=getDate(r,'FECHA_VENTA');
+      const cart=String(r.NOMBRE_CARTERA||'').trim();
+      return `<tr>
+        <td><span class="chip sold">${r.ACCIONES||'—'}</span></td>
+        <td style="font-size:10px;color:var(--muted);">${cart}</td>
+        <td style="font-size:10px;color:var(--muted);">${r.CO_BOLSA||'—'}</td>
+        <td style="color:var(--muted);">${fc?fc.toLocaleDateString('es-CL',{day:'2-digit',month:'short',year:'2-digit'}):'—'}</td>
+        <td style="color:var(--muted);">${fv?fv.toLocaleDateString('es-CL',{day:'2-digit',month:'short',year:'2-digit'}):'—'}</td>
+        <td class="num" style="text-align:right;">${fclp(sn(r.VALOR_INVERSION))}</td>
+        <td class="num" style="text-align:right;">${fclp(sn(r.VALOR_ACTUAL))}</td>
+        <td class="num ${g>=0?'pos':'neg'}" style="text-align:right;">${fclp(g)}</td>
+        <td style="text-align:right;"><span class="badge ${p>=0?'pos':'neg'}">${fpct(p/100<-1||p/100>1?p/100:p)}</span></td>
+      </tr>`;
+    }).join('');
+
+  // ── SEC 3 ORDENES ───────────────────────────
+  const mo=ords.reduce((s,r)=>s+sn(r.VALOR_INVERSION),0);
+  document.getElementById('kpi-ordenes').innerHTML=`
+    <div class="kpi amber"><div class="lbl">Órdenes pendientes</div><div class="val amber">${ords.length}</div><div class="sub">en espera de ejecución</div></div>
+    <div class="kpi amber"><div class="lbl">Monto comprometido</div><div class="val amber">${fclp(mo)}</div><div class="sub">capital a invertir</div></div>
+    <div class="kpi"><div class="lbl">Capital disponible est.</div><div class="val">${fclp(50000000-ci-mo)}</div><div class="sub">vs capital inicial $50MM</div></div>
+  `;
+
+  document.getElementById('tbody-ordenes').innerHTML=ords.length===0?
+    `<tr><td colspan="7" class="empty-msg">No hay órdenes para el filtro seleccionado</td></tr>`:
+    ords.map(r=>{
+      const fvig=getDate(r,'VIGENCIA_ORDEN');
+      const cart=String(r.NOMBRE_CARTERA||'').trim();
+      return `<tr>
+        <td><span class="chip order">${r.ACCIONES||'—'}</span></td>
+        <td style="font-size:10px;color:var(--muted);">${cart}</td>
+        <td style="font-size:10px;color:var(--muted);">${r.CO_BOLSA||'—'}</td>
+        <td style="color:var(--muted);">${fvig?fvig.toLocaleDateString('es-CL',{day:'2-digit',month:'short',year:'2-digit'}):'—'}</td>
+        <td class="num" style="text-align:right;">$${Math.round(sn(r.PRECIO_ACTUAL)).toLocaleString('es-CL')}</td>
+        <td class="num" style="text-align:right;">${fclp(sn(r.VALOR_INVERSION))}</td>
+        <td><span class="badge pend">Pendiente</span></td>
+      </tr>`;
+    }).join('');
+}
+</script>
+<script>window.addEventListener("load", function(){ loadDesdeEmbedded(); });</script>
+</body>
+</html>
